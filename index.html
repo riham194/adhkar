@@ -306,6 +306,15 @@ function tasbih(){
 function size(v){document.documentElement.style.setProperty('--q',v+'rem');store.set('size',v)}
 function theme(v){document.documentElement.dataset.theme=v;store.set('theme',v)}
 function setLang(v){lang=v;store.set('lang',v);document.documentElement.lang=v;document.documentElement.dir=v==='en'?'ltr':'rtl'}
+async function offline(b){
+  b.disabled=true;navigator.storage?.persist?.();
+  const list=[TEXT,TAFSIR,adhanUrl(),ayahUrl(4338),ayahUrl(4339),KURSI];
+  for(let n=1;n<=114;n++)list.push(saadiUrl(n),surahUrl(n));
+  let failed=0;
+  for(let i=0;i<list.length;i++){say('عم ينزل '+(i+1)+' من '+list.length+'، خلّي الصفحة مفتوحة');try{await save(list[i])}catch{failed++}}
+  try{await today()}catch{failed++}
+  say(failed?'ما تحمّل '+failed+' ملف. اكبس مرة تانية ليكمل':'كل شي محفوظ للاستعمال من دون نت');b.disabled=false
+}
 function settings(){
   page('الإعدادات');
   const cur=()=>+store.get('size')||1.6;
@@ -317,6 +326,8 @@ function settings(){
     catch{say('وقف التحميل. اكبس مرة تانية ليكمل')}
     all.disabled=false
   });
+  const off=btn('⬇️ تحميل كل شي للاستعمال من دون نت',()=>offline(off),'count');
+  main.append(off);
   main.append(el('h3','مؤقت النوم'),row(btn('15',()=>sleepTimer(15)),btn('30',()=>sleepTimer(30)),btn('إلغاء',()=>sleepTimer(0))));
   main.append(el('p','تحميل الصوت كله حجمه كبير، استعمل واي فاي.'),all)
 }
