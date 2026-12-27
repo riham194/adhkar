@@ -6,21 +6,34 @@
 <title>أذكار وقرآن</title>
 <link rel="manifest" href="manifest.json">
 <style>
-:root{--bg:#eef4f1;--fg:#10312b;--line:#b9d1c8;--acc:#0f6b58;--on:#fff;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#0d211d;--fg:#e4f0eb;--line:#27483f;--acc:#6fcdb3;--on:#06201a}}
+:root{--bg:#f7fdfb;--fg:#1d3b36;--card:#fff;--line:#cdeee4;--acc:#12806a;--on:#fff;--q:1.6rem;color-scheme:light}
+:root[data-theme=dark]{--bg:#0d211d;--fg:#e4f0eb;--card:#14302a;--line:#27483f;--acc:#6fcdb3;--on:#06201a;color-scheme:dark}
 body{margin:0 auto;max-width:42rem;padding:1rem 1rem 6rem;background:var(--bg);color:var(--fg);font:1.05rem/1.7 system-ui,sans-serif}
-button{font:inherit;border:1px solid var(--line);background:none;color:inherit;border-radius:.4rem;padding:.4rem .8rem}
-button.on{background:var(--acc);color:var(--on)}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:.5rem;padding:.5rem .9rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+.grid button{padding:1.4rem .5rem;font-size:1.2rem}
 .row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
-li{list-style:none;border-bottom:1px solid var(--line);padding:.6rem 0;justify-content:space-between}
-ul{padding:0}
-.q{font:1.6rem/2.4 "Amiri Quran","Geeza Pro","Noto Naskh Arabic",serif}
+.item{border-bottom:1px solid var(--line);padding:.6rem 0;justify-content:space-between}
+input{width:100%;box-sizing:border-box}
+.q{direction:rtl;font:var(--q)/2.3 "Amiri Quran","Geeza Pro","Noto Naskh Arabic",serif}
+.count,#tas{background:var(--acc);color:var(--on)}
+#tas{width:100%;height:12rem;font-size:4rem}
 audio{position:fixed;bottom:0;left:0;width:100%}
 #msg{color:var(--acc);min-height:1.7em}
+h1{margin:0 0 .5rem;padding:2.2rem 1rem 1.2rem;text-align:center;color:#fff;background:linear-gradient(160deg,#1b9c84,#2f6f9f);border-radius:50% 50% 1rem 1rem/4rem 4rem 1rem 1rem}
+h1::before{content:"☪";display:block;color:#ffe29a;font-size:2rem;line-height:1}
+button{cursor:pointer}
+button:active{transform:scale(.97)}
+.grid button{display:flex;flex-direction:column;align-items:center;gap:.3rem;border-radius:1.2rem;box-shadow:0 3px 10px #0001}
+.grid button::before{content:attr(data-i);font-size:2.4rem}
+main h3{color:var(--acc);margin:1.4rem 0 0}
+main .q{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:.8rem 1rem}
+.count{border-radius:2rem;min-width:8rem}
+#tas{border-radius:50%;width:13rem;height:13rem;display:block;margin:1.5rem auto;border:.6rem solid var(--line)}
 </style>
 </head>
 <body>
-<div class="row"><button id="tq" class="on">القرآن</button><button id="ta">الأذكار</button><button id="all">تحميل كل الصوت</button></div>
+<h1 id="title"></h1>
 <p id="msg" role="status"></p>
 <main id="main"></main>
 <audio id="player" controls></audio>
@@ -28,18 +41,18 @@ audio{position:fixed;bottom:0;left:0;width:100%}
 const TEXT='https://api.alquran.cloud/v1/quran/quran-uthmani';
 const surahUrl=n=>`https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`;
 const KURSI='https://cdn.islamic.network/quran/audio/128/ar.alafasy/262.mp3';
-const main=document.getElementById('main'),msg=document.getElementById('msg'),player=document.getElementById('player');
+const $=id=>document.getElementById(id),main=$('main'),player=$('player');
 let quran,blobUrl;
-const say=t=>msg.textContent=t;
-function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
-function btn(t,fn){const b=el('button',t);b.onclick=fn;return b}
+const EN={'الدعاء':'Supplication','سيد الاستغفار':'Master supplication for forgiveness','التوكل':'Reliance','العافية':'Wellbeing','الاستغاثة':'Seeking help','الاستعاذة':'Seeking refuge','أذكار وقرآن':'Adhkar & Quran','القرآن':'Quran','أذكار الصباح':'Morning adhkar','أذكار المساء':'Evening adhkar','أذكار النوم':'Sleep adhkar','المسبحة':'Tasbih','الإعدادات':'Settings','الرئيسية':'Home','تشغيل':'Play','تحميل':'Download','تابع القراءة':'Continue reading','قائمة السور':'Surah list','ابحث باسم السورة أو رقمها':'Search by surah name or number','باقي':'Left','تم':'Done','تصفير':'Reset','تكبير الخط':'Larger text','تصغير الخط':'Smaller text','تحميل كل الصوت':'Download all audio','تحميل الصوت كله حجمه كبير، استعمل واي فاي.':'All audio is large. Use Wi-Fi.','الوضع الداكن':'Dark mode','الوضع الفاتح':'Light mode','آية الكرسي':'Ayat al-Kursi','عند النوم':'Before sleeping','دعاء':'Supplication','دعاء الصباح':'Morning supplication','دعاء المساء':'Evening supplication','الحفظ':'Protection','الرضا':'Contentment','التسبيح':'Tasbih','عم يتحمّل…':'Downloading…','انحفظ الصوت':'Audio saved','ما تحمّل الصوت. تأكد من النت والمساحة':'Download failed. Check internet and storage','ما اشتغل الصوت. إذا ما في نت، حمّله أولاً':'Audio did not play. Download it first for offline use','نص القرآن لسا ما نزل':'Quran text is not downloaded yet','شغّل النت وأعد فتح الصفحة':'Connect to the internet and reopen the page','عم تتحمل السورة':'Downloading surah','كل الصوت محفوظ':'All audio saved','وقف التحميل. اكبس مرة تانية ليكمل':'Download stopped. Tap again to continue','عم ينزل نص القرآن…':'Downloading Quran text…','النص محفوظ على الجهاز':'Text saved on this device','ما قدرت نزّل النص. تأكد من النت':'Could not download the text. Check the internet'};
+let lang='ar';
+const T=t=>lang==='en'&&EN[t]||t;
+const say=t=>$('msg').textContent=T(t);
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=T(text);if(cls)e.className=cls;return e}
+function btn(t,fn,cls){const b=el('button',t,cls);b.onclick=fn;return b}
+function row(...x){const d=el('div',null,'row');d.append(...x);return d}
+function page(title,back=true){$('title').textContent=T(title);say('');main.replaceChildren();if(back)main.append(btn('الرئيسية',home));scrollTo(0,0)}
 
-async function loadText(){
-  const c=await caches.open('quran');
-  let r=await c.match(TEXT);
-  if(!r){say('عم ينزل نص القرآن…');r=await fetch(TEXT);if(!r.ok)throw 0;await c.put(TEXT,r.clone())}
-  quran=(await r.json()).data.surahs;say('النص محفوظ على الجهاز')
-}
 async function save(url){
   const c=await caches.open('quran');
   if(await c.match(url))return;
@@ -58,42 +71,95 @@ async function download(url){
   say('عم يتحمّل…');
   try{await save(url);say('انحفظ الصوت')}catch{say('ما تحمّل الصوت. تأكد من النت والمساحة')}
 }
+const audioRow=url=>row(btn('تشغيل',()=>play(url)),btn('تحميل',()=>download(url)));
+
+const nm=s=>lang==='en'?s.englishName:s.name;
+function home(){
+  page('أذكار وقرآن',false);
+  const g=el('div',null,'grid');
+  g.append(btn('القرآن',surahList),btn('أذكار الصباح',()=>adhkar('am')),btn('أذكار المساء',()=>adhkar('pm')),btn('أذكار النوم',()=>adhkar('sleep')),btn('المسبحة',tasbih),btn('الإعدادات',settings));
+  const last=+store.get('last');
+  if(last&&quran)main.append(btn(T('تابع القراءة')+': '+nm(quran[last-1]),()=>read(quran[last-1])));
+  ['📖','🌅','🌇','🌙','📿','⚙️'].forEach((c,i)=>g.children[i].dataset.i=c);
+  main.append(g);
+  if(!quran)say('نص القرآن لسا ما نزل')
+}
 function surahList(){
-  main.replaceChildren();
-  if(!quran){main.append(el('p','النص لسا ما نزل. شغّل النت وأعد فتح الصفحة.'));return}
-  const ul=el('ul');
-  quran.forEach(s=>{const li=el('li','', 'row');li.append(btn(`${s.number}. ${s.name}`,()=>read(s)),btn('تشغيل',()=>play(surahUrl(s.number))),btn('تحميل',()=>download(surahUrl(s.number))));ul.append(li)});
-  main.append(ul)
+  page('القرآن');
+  if(!quran)return say('شغّل النت وأعد فتح الصفحة');
+  const search=el('input');search.placeholder=T('ابحث باسم السورة أو رقمها');
+  const list=el('div');
+  const plain=t=>t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'').replace(/[أإآٱ]/g,'ا');
+  const draw=()=>{const k=plain(search.value.trim());list.replaceChildren(...quran.filter(s=>!k||(plain(s.name).includes(k)||s.englishName.toLowerCase().includes(k.toLowerCase()))||String(s.number)===k).map(s=>{const r=row(btn(`${s.number}. ${nm(s)}`,()=>read(s)),audioRow(surahUrl(s.number)));r.classList.add('item');return r}))};
+  search.oninput=draw;main.append(search,list);draw()
 }
 function read(s){
-  main.replaceChildren(btn('رجوع للسور',surahList),el('h2',s.name),el('p',s.ayahs.map(a=>`${a.text} ﴿${a.numberInSurah.toLocaleString('ar-EG')}﴾`).join(' '),'q'));
-  scrollTo(0,0)
+  page(nm(s));store.set('last',s.number);
+  main.append(btn('قائمة السور',surahList),audioRow(surahUrl(s.number)),el('p',s.ayahs.map(a=>`${a.text} ﴿${a.numberInSurah.toLocaleString('ar-EG')}﴾`).join(' '),'q'))
 }
-function adhkar(){
-  main.replaceChildren();
-  const add=(title,text,url)=>{main.append(el('h3',title),el('p',text,'q'));if(url){const d=el('div','','row');d.append(btn('تشغيل',()=>play(url)),btn('تحميل',()=>download(url)));main.append(d)}};
+function item(title,text,times,url){
+  main.append(el('h3',title),el('p',text,'q'));
+  let left=times;
+  const b=btn(T('باقي')+' '+left,()=>{if(left>0)left--;b.textContent=left?T('باقي')+' '+left:T('تم');navigator.vibrate?.(30)},'count');
+  main.append(row(b));
+  if(url)main.append(audioRow(url))
+}
+function adhkar(kind){
+  page({am:'أذكار الصباح',pm:'أذكار المساء',sleep:'أذكار النوم'}[kind]);
   if(quran){
-    add('آية الكرسي',quran[1].ayahs[254].text,KURSI);
-    [112,113,114].forEach(n=>add(quran[n-1].name+' (٣ مرات)',quran[n-1].ayahs.map(a=>a.text).join(' ۝ '),surahUrl(n)))
+    item('آية الكرسي',quran[1].ayahs[254].text,1,KURSI);
+    [112,113,114].forEach(n=>item(quran[n-1].name,quran[n-1].ayahs.map(a=>a.text).join(' ۝ '),3,surahUrl(n)))
   }
-  add('التسبيح (١٠٠ مرة)','سُبْحَانَ اللَّهِ وَبِحَمْدِهِ');
-  add('التهليل','لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ');
-  add('الاستغفار','أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ')
+  if(kind==='sleep'){
+    item('عند النوم','بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا',1);
+    item('دعاء','اللَّهُمَّ قِنِي عَذَابَكَ يَوْمَ تَبْعَثُ عِبَادَكَ',3);
+    return
+  }
+  const am=kind==='am',start=am?'أَصْبَحْنَا وَأَصْبَحَ':'أَمْسَيْنَا وَأَمْسَى';
+  item(am?'دعاء الصباح':'دعاء المساء',start+' الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',1);
+  item('الدعاء',am?'اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ':'اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ',1);
+  item('سيد الاستغفار','اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ',1);
+  item('الحفظ','بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ',3);
+  item('الرضا','رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا',3);
+  item('التوكل','حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ',7);
+  item('العافية','اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَهَ إِلَّا أَنْتَ',3);
+  item('الاستغاثة','يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ',1);
+  if(!am)item('الاستعاذة','أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ',3);
+  item('التسبيح','سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',100)
 }
-const tq=document.getElementById('tq'),ta=document.getElementById('ta');
-tq.onclick=()=>{tq.className='on';ta.className='';surahList()};
-ta.onclick=()=>{ta.className='on';tq.className='';adhkar()};
-document.getElementById('all').onclick=async e=>{
-  e.target.disabled=true;
-  navigator.storage?.persist?.();
-  try{
-    for(let n=1;n<=114;n++){say(`عم تتحمل السورة ${n} من ١١٤، خلّي الصفحة مفتوحة`);await save(surahUrl(n))}
-    await save(KURSI);say('كل الصوت محفوظ')
-  }catch{say('وقف التحميل. تأكد من النت والمساحة واكبس مرة تانية ليكمل')}
-  e.target.disabled=false
-};
+function tasbih(){
+  page('المسبحة');
+  let n=+store.get('tas')||0;
+  const b=btn(n,()=>{b.textContent=++n;store.set('tas',n);navigator.vibrate?.(30)});b.id='tas';
+  main.append(b,btn('تصفير',()=>{n=0;b.textContent=0;store.set('tas',0)}))
+}
+function size(v){document.documentElement.style.setProperty('--q',v+'rem');store.set('size',v)}
+function theme(v){document.documentElement.dataset.theme=v;store.set('theme',v)}
+function setLang(v){lang=v;store.set('lang',v);document.documentElement.lang=v;document.documentElement.dir=v==='en'?'ltr':'rtl'}
+function settings(){
+  page('الإعدادات');
+  const cur=()=>+store.get('size')||1.6;
+  main.append(row(btn('الوضع الفاتح',()=>theme('light')),btn('الوضع الداكن',()=>theme('dark'))),row(btn('العربية',()=>{setLang('ar');settings()}),btn('English',()=>{setLang('en');settings()})));
+  main.append(el('p','بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ','q'),row(btn('تكبير الخط',()=>size(Math.min(3,cur()+.2))),btn('تصغير الخط',()=>size(Math.max(1.2,cur()-.2)))));
+  const all=btn('تحميل كل الصوت',async()=>{
+    all.disabled=true;navigator.storage?.persist?.();
+    try{for(let n=1;n<=114;n++){say(T('عم تتحمل السورة')+' '+n+' / 114');await save(surahUrl(n))}await save(KURSI);say('كل الصوت محفوظ')}
+    catch{say('وقف التحميل. اكبس مرة تانية ليكمل')}
+    all.disabled=false
+  });
+  main.append(el('p','تحميل الصوت كله حجمه كبير، استعمل واي فاي.'),all)
+}
+async function loadText(){
+  const c=await caches.open('quran');
+  let r=await c.match(TEXT);
+  if(!r){say('عم ينزل نص القرآن…');r=await fetch(TEXT);if(!r.ok)throw 0;await c.put(TEXT,r.clone())}
+  quran=(await r.json()).data.surahs
+}
+theme(store.get('theme')||'light');setLang(store.get('lang')||'ar');
+if(store.get('size'))size(store.get('size'));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-loadText().catch(()=>say('ما قدرت نزّل النص. تأكد من النت')).finally(surahList);
+home();
+loadText().then(()=>{home();say('النص محفوظ على الجهاز')}).catch(()=>say('ما قدرت نزّل النص. تأكد من النت'));
 </script>
 </body>
 </html>
