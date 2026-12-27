@@ -30,6 +30,22 @@ main h3{color:var(--acc);margin:1.4rem 0 0}
 main .q{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:.8rem 1rem}
 .count{border-radius:2rem;min-width:8rem}
 #tas{border-radius:50%;width:13rem;height:13rem;display:block;margin:1.5rem auto;border:.6rem solid var(--line)}
+body{padding-top:1rem}
+h1{border-radius:1.5rem;padding:1.4rem 1rem;box-shadow:0 8px 24px #1b9c8440}
+h1::after{content:"أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ";display:block;font-size:1rem;font-weight:400;opacity:.95}
+.grid{gap:.8rem}
+.grid button{padding:1rem .5rem;font-size:1.05rem;font-weight:600;border:0;color:#1d3b36;transition:transform .15s}
+.grid button:nth-child(1){background:#d9f4ea;grid-column:1/-1}
+.grid button:nth-child(2){background:#ffedc7}
+.grid button:nth-child(3){background:#ffdfd3}
+.grid button:nth-child(4){background:#e4e0fb}
+.grid button:nth-child(5){background:#d8ecfb}
+.grid button:nth-child(6){background:#e9eeec;grid-column:1/-1;flex-direction:row;justify-content:center}
+.grid button:nth-child(6)::before{font-size:1.4rem}
+.grid button:hover{transform:translateY(-2px)}
+#msg{text-align:center;font-size:.9rem}
+audio{display:none;left:5%;width:90%;bottom:.6rem}
+audio.show{display:block}
 </style>
 </head>
 <body>
@@ -156,6 +172,7 @@ async function loadText(){
   quran=(await r.json()).data.surahs
 }
 theme(store.get('theme')||'light');setLang(store.get('lang')||'ar');
+player.onplay=()=>player.classList.add('show');
 if(store.get('size'))size(store.get('size'));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 home();
