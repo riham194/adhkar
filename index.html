@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أذكار وقرآن</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#eef4f1;--fg:#10312b;--line:#b9d1c8;--acc:#0f6b58;--on:#fff;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d211d;--fg:#e4f0eb;--line:#27483f;--acc:#6fcdb3;--on:#06201a}}
+body{margin:0 auto;max-width:42rem;padding:1rem 1rem 6rem;background:var(--bg);color:var(--fg);font:1.05rem/1.7 system-ui,sans-serif}
+button{font:inherit;border:1px solid var(--line);background:none;color:inherit;border-radius:.4rem;padding:.4rem .8rem}
+button.on{background:var(--acc);color:var(--on)}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+li{list-style:none;border-bottom:1px solid var(--line);padding:.6rem 0;justify-content:space-between}
+ul{padding:0}
+.q{font:1.6rem/2.4 "Amiri Quran","Geeza Pro","Noto Naskh Arabic",serif}
+audio{position:fixed;bottom:0;left:0;width:100%}
+#msg{color:var(--acc);min-height:1.7em}
+</style>
+</head>
+<body>
+<div class="row"><button id="tq" class="on">القرآن</button><button id="ta">الأذكار</button><button id="all">تحميل كل الصوت</button></div>
+<p id="msg" role="status"></p>
+<main id="main"></main>
+<audio id="player" controls></audio>
+<script>
+const TEXT='https://api.alquran.cloud/v1/quran/quran-uthmani';
+const surahUrl=n=>`https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`;
+const KURSI='https://cdn.islamic.network/quran/audio/128/ar.alafasy/262.mp3';
+const main=document.getElementById('main'),msg=document.getElementById('msg'),player=document.getElementById('player');
+let quran,blobUrl;
+const say=t=>msg.textContent=t;
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+function btn(t,fn){const b=el('button',t);b.onclick=fn;return b}
+
+async function loadText(){
+  const c=await caches.open('quran');
+  let r=await c.match(TEXT);
+  if(!r){say('عم ينزل نص القرآن…');r=await fetch(TEXT);if(!r.ok)throw 0;await c.put(TEXT,r.clone())}
+  quran=(await r.json()).data.surahs;say('النص محفوظ على الجهاز')
+}
+async function save(url){
+  const c=await caches.open('quran');
+  if(await c.match(url))return;
+  const r=await fetch(url);
+  if(!r.ok)throw 0;
+  await c.put(url,r)
+}
+async function play(url){
+  const r=await (await caches.open('quran')).match(url);
+  if(blobUrl)URL.revokeObjectURL(blobUrl);
+  blobUrl=r?URL.createObjectURL(await r.blob()):null;
+  player.src=blobUrl||url;
+  player.play().catch(()=>say('ما اشتغل الصوت. إذا ما في نت، حمّله أولاً'))
+}
+async function download(url){
+  say('عم يتحمّل…');
+  try{await save(url);say('انحفظ الصوت')}catch{say('ما تحمّل الصوت. تأكد من النت والمساحة')}
+}
+function surahList(){
+  main.replaceChildren();
+  if(!quran){main.append(el('p','النص لسا ما نزل. شغّل النت وأعد فتح الصفحة.'));return}
+  const ul=el('ul');
+  quran.forEach(s=>{const li=el('li','', 'row');li.append(btn(`${s.number}. ${s.name}`,()=>read(s)),btn('تشغيل',()=>play(surahUrl(s.number))),btn('تحميل',()=>download(surahUrl(s.number))));ul.append(li)});
+  main.append(ul)
+}
+function read(s){
+  main.replaceChildren(btn('رجوع للسور',surahList),el('h2',s.name),el('p',s.ayahs.map(a=>`${a.text} ﴿${a.numberInSurah.toLocaleString('ar-EG')}﴾`).join(' '),'q'));
+  scrollTo(0,0)
+}
+function adhkar(){
+  main.replaceChildren();
+  const add=(title,text,url)=>{main.append(el('h3',title),el('p',text,'q'));if(url){const d=el('div','','row');d.append(btn('تشغيل',()=>play(url)),btn('تحميل',()=>download(url)));main.append(d)}};
+  if(quran){
+    add('آية الكرسي',quran[1].ayahs[254].text,KURSI);
+    [112,113,114].forEach(n=>add(quran[n-1].name+' (٣ مرات)',quran[n-1].ayahs.map(a=>a.text).join(' ۝ '),surahUrl(n)))
+  }
+  add('التسبيح (١٠٠ مرة)','سُبْحَانَ اللَّهِ وَبِحَمْدِهِ');
+  add('التهليل','لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ');
+  add('الاستغفار','أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ')
+}
+const tq=document.getElementById('tq'),ta=document.getElementById('ta');
+tq.onclick=()=>{tq.className='on';ta.className='';surahList()};
+ta.onclick=()=>{ta.className='on';tq.className='';adhkar()};
+document.getElementById('all').onclick=async e=>{
+  e.target.disabled=true;
+  navigator.storage?.persist?.();
+  try{
+    for(let n=1;n<=114;n++){say(`عم تتحمل السورة ${n} من ١١٤، خلّي الصفحة مفتوحة`);await save(surahUrl(n))}
+    await save(KURSI);say('كل الصوت محفوظ')
+  }catch{say('وقف التحميل. تأكد من النت والمساحة واكبس مرة تانية ليكمل')}
+  e.target.disabled=false
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+loadText().catch(()=>say('ما قدرت نزّل النص. تأكد من النت')).finally(surahList);
+</script>
+</body>
+</html>
