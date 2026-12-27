@@ -130,12 +130,7 @@ function hifz(){
   main.append(sel,el('p','رقم الآية'),from,el('p','عدد التكرار'),times,row(btn('كرر',start),btn('إخفاء / إظهار',()=>text.style.visibility=text.style.visibility?'':'hidden'),btn('الآية التالية',()=>{from.value=+from.value+1;show()})),text);
   show()
 }
-function goingOut(){page('دعاء الخروج');item('عند الخروج من المنزل','بِسْمِ اللَّهِ، تَوَكَّلْتُ عَلَى اللَّهِ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ',1)}
 function sleepTimer(m){clearTimeout(sleepT);if(m)sleepT=setTimeout(()=>{onDone=null;playing=0;player.pause()},m*60000);say(m?'رح توقف التلاوة بعد '+m+' دقيقة':'انلغى المؤقت')}
-function chips(){
-  page('روابط الشرائح');
-  [['آية وتفسير','ayah'],['أذكار النوم','sleep'],['دعاء الخروج','out'],['دعاء ركوب السيارة','car']].forEach(([n,k])=>{const u=location.origin+location.pathname+'?p='+k;main.append(el('h3',n),el('p',u),btn('نسخ الرابط',()=>navigator.clipboard.writeText(u).then(()=>say('انتسخ'))))})
-}
 const SIMPLE='https://api.alquran.cloud/v1/quran/quran-simple-clean';
 const saadiUrl=n=>`https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/ar-tafseer-al-saddi/${n}.json`;
 let simple;
@@ -156,7 +151,7 @@ function speak(t){
 async function saadi(sn,an){
   page('تفسير السعدي');
   const x=quran[sn-1],a=x.ayahs[an-1],box=el('p','عم ينزل التفسير…');
-  main.append(btn('رجوع للبحث',search),el('h3',nm(x)+' - '+an),el('p',a.text,'q'),audioRow(ayahUrl(a.number)),box);
+  main.append(btn('اختيار آية تانية',search),el('h3',nm(x)+' - '+an),el('p',a.text,'q'),audioRow(ayahUrl(a.number)),box);
   try{
     const c=await caches.open('quran'),u=saadiUrl(sn);let r=await c.match(u);
     if(!r){r=await fetch(u);if(!r.ok)throw 0;await c.put(u,r.clone())}
@@ -168,24 +163,83 @@ async function saadi(sn,an){
     box.before(row(btn('استمع للتفسير',()=>speak(text)),btn('إيقاف',()=>speechSynthesis.cancel())))
   }catch{box.textContent='ما قدرت جيب التفسير. تأكد من النت'}
 }
-async function search(){
-  page('بحث وتفسير');if(!quran)return say('نص القرآن لسا ما نزل');
-  const q=el('input'),out=el('div');q.placeholder='اكتب كلمة، أو رقم مثل 2:255';
-  const plain=t=>t.replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآٱ]/g,'ا').trim();
-  const go=async()=>{
-    const k=q.value.trim(),m=k.match(/^(\d+)\s*:\s*(\d+)$/);
-    if(m){if(quran[m[1]-1]?.ayahs[m[2]-1])return saadi(+m[1],+m[2]);return say('ما في آية بهالرقم')}
-    if(plain(k).length<2)return say('اكتب حرفين على الأقل');
-    try{simple=simple||await cached(SIMPLE)}catch{return say('البحث بدو نت أول مرة')}
-    const hits=[];
-    simple.forEach((x,i)=>x.ayahs.forEach(a=>{if(plain(a.text).includes(plain(k)))hits.push([i+1,a.numberInSurah,a.text])}));
-    say('النتائج: '+hits.length+(hits.length>50?' (أول 50)':''));
-    out.replaceChildren(...hits.slice(0,50).map(([sn,an,t])=>{const d=el('div',null,'item');d.append(btn(nm(quran[sn-1])+' : '+an,()=>saadi(sn,an)),el('p',t,'q'));return d}))
-  };
-  q.onkeydown=e=>{if(e.key==='Enter')go()};
-  main.append(q,btn('ابحث',go),out)
+function search(){
+  page('تفسير السعدي');if(!quran)return say('نص القرآن لسا ما نزل');
+  const sur=el('select'),ay=el('select');
+  const opt=(sel,v,t)=>{const o=el('option',t);o.value=v;sel.append(o)};
+  quran.forEach(x=>opt(sur,x.number,x.number+'. '+nm(x)));
+  const fill=()=>{ay.replaceChildren();quran[sur.value-1].ayahs.forEach(a=>opt(ay,a.numberInSurah,a.numberInSurah))};
+  sur.onchange=fill;fill();
+  main.append(el('p','السورة'),sur,el('p','الآية'),ay,el('p'),btn('اعرض التفسير',()=>saadi(+sur.value,+ay.value),'count'))
 }
-function route(){({ayah:randomAyah,sleep:()=>adhkar('sleep'),out:goingOut,car}[new URLSearchParams(location.search).get('p')]||home)()}
+const ADHANS=[['مشاري العفاسي ١','a9'],['مشاري العفاسي ٢','a4'],['مشاري العفاسي ٣','a7'],['منصور الزهراني','a11-mansour-al-zahrani'],['أحمد النفيس','a1'],['أذان تركي - حافظ مصطفى أوزجان','a2']];
+const adhanUrl=()=>`https://cdn.aladhan.com/audio/adhans/${store.get('muezzin')||'a9'}.mp3`;
+const PRAYERS={Fajr:'الفجر',Dhuhr:'الظهر',Asr:'العصر',Maghrib:'المغرب',Isha:'العشاء'};
+const loc=()=>{try{return JSON.parse(store.get('loc'))}catch{return null}};
+function locate(then){
+  if(!navigator.geolocation)return say('جهازك ما بيدعم تحديد الموقع');
+  say('عم نحدد موقعك…');
+  navigator.geolocation.getCurrentPosition(g=>{store.set('loc',JSON.stringify([+g.coords.latitude.toFixed(3),+g.coords.longitude.toFixed(3)]));then()},()=>say('ما قدرت حدد الموقع. اسمح للموقع من إعدادات المتصفح'))
+}
+async function today(){
+  const l=loc(),d=new Date();if(!l)return null;
+  const m=store.get('method')||'5',key=['pt',d.getFullYear(),d.getMonth()+1,m,...l].join('_');
+  let days;try{days=JSON.parse(store.get(key))}catch{}
+  if(!days){const r=await fetch(`https://api.aladhan.com/v1/calendar/${d.getFullYear()}/${d.getMonth()+1}?latitude=${l[0]}&longitude=${l[1]}&method=${m}`);if(!r.ok)throw 0;days=(await r.json()).data.map(x=>x.timings);store.set(key,JSON.stringify(days))}
+  return days[d.getDate()-1]
+}
+async function prayers(){
+  page('أوقات الصلاة');
+  const choose=(list,key,def,then)=>{const x=el('select');list.forEach(([t,v])=>{const o=el('option',t);o.value=v;x.append(o)});x.value=store.get(key)||def;x.onchange=()=>{store.set(key,x.value);then&&then()};return x};
+  const times=el('div');
+  main.append(btn('📍 حدد موقعي',()=>locate(prayers)),times,
+    el('h3','طريقة الحساب'),choose([['مصر','5'],['أم القرى','4'],['رابطة العالم الإسلامي','3'],['الأردن','23']],'method','5',prayers),
+    el('h3','صوت الأذان'),choose(ADHANS,'muezzin','a9',()=>save(adhanUrl()).catch(()=>{})),
+    row(btn('تجربة الأذان',()=>play(adhanUrl())),btn('إيقاف',()=>player.pause())),
+    el('h3','التذكير'),btn('🔔 فعّل الأذان والتذكير',enableAlerts,'count'),
+    el('p','التذكير بيشتغل بس والصفحة مفتوحة على الشاشة. ما بيرن إذا سكرتها أو قفلت الموبايل.'));
+  if(!loc()){times.textContent='حدد موقعك أولاً';return}
+  try{const t=await today();times.replaceChildren(...Object.entries(PRAYERS).map(([k,n])=>{const r=row(el('b',n),el('span',t[k].slice(0,5)));r.classList.add('item');return r}))}
+  catch{times.textContent='الأوقات بدها نت أول مرة'}
+}
+let alerts,fired=new Set();
+function notify(t){say(t);navigator.vibrate?.(300);navigator.serviceWorker?.ready.then(r=>r.showNotification(t)).catch(()=>{})}
+async function tick(){
+  let t;try{t=await today()}catch{return}
+  if(!t)return;
+  const now=new Date();
+  for(const [k,n] of Object.entries(PRAYERS)){
+    const [h,m]=t[k].slice(0,5).split(':'),at=new Date(now);at.setHours(h,m,0,0);
+    const diff=(at-now)/60000,day=now.toDateString()+k;
+    if(diff<=10&&diff>9&&!fired.has(day+'10')){fired.add(day+'10');notify('باقي عشر دقايق على أذان '+n)}
+    if(diff<=0&&diff>-1&&!fired.has(day)){fired.add(day);notify('حان الآن أذان '+n);onDone=null;playing=0;play(adhanUrl(),true)}
+  }
+}
+function enableAlerts(){
+  if(!loc())return locate(prayers);
+  player.src=adhanUrl();player.muted=true;
+  player.play().then(()=>{player.pause();player.muted=false}).catch(()=>{player.muted=false});
+  window.Notification?.requestPermission();
+  navigator.wakeLock?.request('screen').catch(()=>{});
+  clearInterval(alerts);alerts=setInterval(tick,15000);tick();
+  save(adhanUrl()).catch(()=>{});
+  say('التذكير مفعّل. خلّي الصفحة مفتوحة')
+}
+function qibla(){
+  page('القبلة');
+  const l=loc();
+  main.append(btn('📍 حدد موقعي',()=>locate(qibla)));
+  if(!l)return say('حدد موقعك أولاً');
+  const rad=Math.PI/180,[a,o]=[l[0]*rad,l[1]*rad],ka=21.4225*rad,ko=39.8262*rad;
+  const deg=(Math.atan2(Math.sin(ko-o),Math.cos(a)*Math.tan(ka)-Math.sin(a)*Math.cos(ko-o))/rad+360)%360;
+  const arrow=el('div','⬆️');arrow.style.cssText='font-size:8rem;text-align:center';arrow.style.transform=`rotate(${deg}deg)`;
+  const turn=e=>{const h=e.webkitCompassHeading??(e.absolute&&e.alpha!=null?360-e.alpha:null);if(h!=null)arrow.style.transform=`rotate(${deg-h}deg)`};
+  main.append(el('h3','اتجاه القبلة: '+Math.round(deg)+'° من الشمال'),arrow,btn('شغّل البوصلة',async()=>{
+    try{await DeviceOrientationEvent.requestPermission?.()}catch{}
+    addEventListener('deviceorientationabsolute',turn);addEventListener('deviceorientation',turn);say('حط الموبايل بشكل مسطح وبعيد عن المعادن')
+  }),el('p','إذا ما تحرك السهم، استعمل بوصلة: الأعلى هو الشمال.'))
+}
+function route(){({ayah:randomAyah,sleep:()=>adhkar('sleep'),car,prayer:prayers}[new URLSearchParams(location.search).get('p')]||home)()}
 function home(){
   page('أذكار وقرآن',false);
   const g=el('div',null,'grid');
@@ -195,8 +249,8 @@ function home(){
   ['📖','🌅','🌇','🌙','📿','⚙️'].forEach((c,i)=>g.children[i].dataset.i=c);
   main.append(g);
   const x=el('div',null,'grid more');
-  x.append(btn('آية وتفسير',randomAyah),btn('الختمة',khatma),btn('وضع الحفظ',hifz),btn('دعاء الخروج',goingOut),btn('روابط الشرائح',chips),btn('دعاء ركوب السيارة',car),btn('بحث وتفسير السعدي',search));
-  ['✨','🗓️','🧠','🚪','🏷️','🚗','🔎'].forEach((c,i)=>x.children[i].dataset.i=c);
+  x.append(btn('آية وتفسير',randomAyah),btn('الختمة',khatma),btn('وضع الحفظ',hifz),btn('دعاء ركوب السيارة',car),btn('تفسير السعدي',search),btn('القبلة',qibla),btn('أوقات الصلاة',prayers));
+  ['✨','🗓️','🧠','🚗','🔎','🕋','🕌'].forEach((c,i)=>x.children[i].dataset.i=c);
   main.append(x);
   if(!quran)say('نص القرآن لسا ما نزل')
 }
